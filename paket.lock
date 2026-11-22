@@ -2,26 +2,26 @@ STORAGE: NONE
 RESTRICTION: == netstandard2.0
 NUGET
   remote: https://api.nuget.org/v3/index.json
-    FSharp.Core (10.1.403)
+    FSharp.Core (11.0.101)
     HtmlAgilityPack (1.13.1)
     System.Reflection.Emit.ILGeneration (4.7)
     System.Reflection.Emit.Lightweight (4.7)
       System.Reflection.Emit.ILGeneration (>= 4.7)
   remote: https://nuget.pkg.github.com/dotnet-websharper/index.json
-    WebSharper (10.1.10.687)
+    WebSharper (10.1.11.762)
       FSharp.Core (>= 6.0)
       System.Reflection.Emit.Lightweight (>= 4.7)
-    WebSharper.AspNetCore (10.1.10.687)
-    WebSharper.CSharp (10.1.10.687)
-      WebSharper (10.1.10.687)
-    WebSharper.FSharp (10.1.10.687)
-      WebSharper (10.1.10.687)
-    WebSharper.UI (10.1.8.687)
+    WebSharper.AspNetCore (10.1.11.762)
+    WebSharper.CSharp (10.1.11.762)
+      WebSharper (10.1.11.762)
+    WebSharper.FSharp (10.1.11.762)
+      WebSharper (10.1.11.762)
+    WebSharper.UI (10.1.9.762)
       HtmlAgilityPack (>= 1.12.4)
-      WebSharper (>= 10.1.10.687 < 10.1.11)
-    WebSharper.UI.CSharp (10.1.8.687)
-      WebSharper (>= 10.1.10.687 < 10.1.11)
-      WebSharper.UI (10.1.8.687)
+      WebSharper (>= 10.1.11.762 < 10.1.12)
+    WebSharper.UI.CSharp (10.1.9.762)
+      WebSharper (>= 10.1.11.762 < 10.1.12)
+      WebSharper.UI (10.1.9.762)
 
 GROUP wsbuild
 
