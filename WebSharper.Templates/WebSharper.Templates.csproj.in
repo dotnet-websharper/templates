@@ -18,6 +18,8 @@
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <ContentTargetFolders>content</ContentTargetFolders>
     <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <!-- NuGet drops dotfiles (the templates' .gitignore) unless default excludes are off -->
+    <NoDefaultExcludes>true</NoDefaultExcludes>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="templates\**\*" Exclude="templates\**\*.in;templates\**\wwwroot\Content\**;templates\**\wwwroot\Scripts\**;templates\**\bin\**;templates\**\obj\**;templates\**\*.user;templates\**\Properties\launchSettings.json" />
