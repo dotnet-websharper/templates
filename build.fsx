@@ -129,7 +129,7 @@ Target.create "PackageTemplates" <| fun _ ->
                             }
         }) "WebSharper.Templates/WebSharper.Templates.csproj"
 
-Target.create "TestTemplatesRelease" <| fun _ ->
+let testTemplates (typeScript: bool) =
     let packageFolder =
         Environment.environVarOrNone "WSPackageFolder" |> Option.defaultValue "build" |> Path.GetFullPath
     let nupkg =
@@ -139,10 +139,17 @@ Target.create "TestTemplatesRelease" <| fun _ ->
             // version is not computed when running with --single-target, test the latest package
             Directory.GetFiles(packageFolder, "WebSharper.Templates.*.nupkg")
             |> Array.maxBy File.GetLastWriteTimeUtc
-    let workDir = __SOURCE_DIRECTORY__ </> "build" </> "tests"
-    let res = DotNet.exec id "fsi" (sprintf "test-templates.fsx \"%s\" \"%s\"" nupkg workDir)
+    let workDir = __SOURCE_DIRECTORY__ </> "build" </> (if typeScript then "tests-ts" else "tests")
+    let res = DotNet.exec id "fsi" (sprintf "test-templates.fsx \"%s\" \"%s\"%s" nupkg workDir (if typeScript then " --typescript" else ""))
     if not res.OK then
         failwithf "Template tests failed, see %s" workDir
+
+Target.create "TestTemplatesRelease" <| fun _ ->
+    testTemplates false
+
+// the templates with TypeScript output turned on, which they have off by default
+Target.create "TestTemplatesTypeScript" <| fun _ ->
+    testTemplates true
 
 "WS-Update"
     ==> "SetVersions"
@@ -157,6 +164,7 @@ Target.create "TestTemplatesRelease" <| fun _ ->
 
 "PackageTemplates"
     ==> "TestTemplatesRelease"
+    ==> "TestTemplatesTypeScript"
     ==> "CI-Release"
 
 Target.runOrDefault "WS-Package"

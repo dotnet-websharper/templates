@@ -2,7 +2,11 @@
 // `dotnet new`, builds them in one solution in Release, then starts the web projects
 // and checks that they serve their pages and the scripts those pages reference.
 //
-// Usage: dotnet fsi test-templates.fsx <WebSharper.Templates nupkg> <work folder>
+// Usage: dotnet fsi test-templates.fsx <WebSharper.Templates nupkg> <work folder> [--typescript]
+//
+// With --typescript, the projects are built with TypeScript output (WebSharperTypeScriptOutput,
+// off by default in the templates), and the generated .ts files are type-checked with tsc
+// (installed with npm into the work folder) after the other checks.
 //
 // The work folder is deleted and recreated. The package is installed into a custom
 // template hive inside it, so templates installed for the user are left untouched.
@@ -20,10 +24,13 @@ open System.Net.Sockets
 open System.Text.RegularExpressions
 open System.Threading
 
+let args = fsi.CommandLineArgs |> Array.skip 1
+let typeScript = args |> Array.contains "--typescript"
+
 let nupkg, workDir =
-    match fsi.CommandLineArgs |> Array.skip 1 with
+    match args |> Array.filter ((<>) "--typescript") with
     | [| nupkg; workDir |] -> Path.GetFullPath nupkg, Path.GetFullPath workDir
-    | _ -> failwith "Usage: dotnet fsi test-templates.fsx <WebSharper.Templates nupkg> <work folder>"
+    | _ -> failwith "Usage: dotnet fsi test-templates.fsx <WebSharper.Templates nupkg> <work folder> [--typescript]"
 
 if not (File.Exists nupkg) then
     failwithf "Template package not found: %s" nupkg
@@ -204,13 +211,57 @@ let testNpmPackage (t: TemplateTest) (outputDir: string) =
         let path = Path.Combine(dir, file)
         if not (File.Exists path) then
             failwithf "%s: missing npm output %s" t.Name path
+    // with TypeScript output, the .ts modules take the place of the .d.ts declarations
+    let types = if typeScript then "index.ts" else "index.d.ts"
     require "package.json"
     require "index.js"
-    require "index.d.ts"
+    require types
     let maps = Directory.GetFiles(dir, "*.js.map", SearchOption.AllDirectories)
     if Array.isEmpty maps then
         failwithf "%s: no source maps generated in %s" t.Name dir
-    printfn "%s: npm package ok (index.js, index.d.ts, %d source maps)" t.Name maps.Length
+    printfn "%s: npm package ok (index.js, %s, %d source maps)" t.Name types maps.Length
+
+/// Runs an npm command, through cmd on Windows where npm is a script.
+let npm (dir: string) (arguments: string list) =
+    printfn "> npm %s" (String.Join(" ", arguments))
+    let psi =
+        if OperatingSystem.IsWindows() then ProcessStartInfo("cmd", WorkingDirectory = dir, UseShellExecute = false)
+        else ProcessStartInfo("npm", WorkingDirectory = dir, UseShellExecute = false)
+    if OperatingSystem.IsWindows() then
+        for a in [ "/c"; "npm" ] do psi.ArgumentList.Add a
+    for a in arguments do psi.ArgumentList.Add a
+    use proc = Process.Start psi
+    proc.WaitForExit()
+    if proc.ExitCode <> 0 then
+        failwithf "'npm %s' failed in %s (exit code %d)" (String.Join(" ", arguments)) dir proc.ExitCode
+
+/// Type-checks the .ts files generated in the work folder, with the settings WebSharper checks its own output with.
+let typeCheck () =
+    File.WriteAllText(Path.Combine(workDir, "package.json"), """{ "private": true, "devDependencies": { "typescript": "5.8.3" } }""")
+    File.WriteAllText(Path.Combine(workDir, "tsconfig.json"), String.concat "\n" [
+        "{"
+        "  \"compilerOptions\": {"
+        "    \"noEmit\": true, \"skipLibCheck\": false, \"types\": [],"
+        "    \"target\": \"ES2022\", \"module\": \"ESNext\", \"moduleResolution\": \"Bundler\","
+        "    \"lib\": [ \"ES2023\", \"DOM\", \"DOM.Iterable\" ], \"allowImportingTsExtensions\": true"
+        "  },"
+        "  \"include\": [ \"*/**/*.ts\" ],"
+        // Source/ holds copies of the .NET sources for source maps, bin/Release and obj copies of the output
+        "  \"exclude\": [ \"**/node_modules/**\", \"**/Source/**\", \"**/obj/**\", \"**/bin/Release/**\", \".hive/**\" ]"
+        "}"
+    ])
+    npm workDir [ "install"; "--no-audit"; "--no-fund" ]
+    let files =
+        Directory.GetFiles(workDir, "*.ts", SearchOption.AllDirectories)
+        |> Array.filter (fun f -> not (f.Contains "node_modules"))
+    printfn "Type-checking the generated TypeScript (%d .ts files in the work folder)" files.Length
+    let psi = ProcessStartInfo("node", WorkingDirectory = workDir, UseShellExecute = false)
+    for a in [ Path.Combine("node_modules", "typescript", "bin", "tsc"); "-p"; "tsconfig.json" ] do psi.ArgumentList.Add a
+    use proc = Process.Start psi
+    proc.WaitForExit()
+    if proc.ExitCode <> 0 then
+        failwithf "The generated TypeScript has type errors (tsc exit code %d)" proc.ExitCode
+    printfn "TypeScript output ok"
 
 /// The F# booster (wsfscservice) keeps running after a build, with its working directory in
 /// the first project it compiled, which keeps an earlier work folder locked on Windows. If the
@@ -257,6 +308,16 @@ let nugetConfig =
     ]
 File.WriteAllText(Path.Combine(workDir, "NuGet.Config"), nugetConfig)
 
+if typeScript then
+    // TypeScript output for all the projects
+    File.WriteAllText(Path.Combine(workDir, "Directory.Build.props"), String.concat "\n" [
+        "<Project>"
+        "  <PropertyGroup>"
+        "    <WebSharperTypeScriptOutput>true</WebSharperTypeScriptOutput>"
+        "  </PropertyGroup>"
+        "</Project>"
+    ])
+
 run workDir [ "new"; "install"; nupkg; "--debug:custom-hive"; hive ]
 run workDir [ "new"; "sln"; "-n"; "TemplateTests" ]
 let solution = Directory.GetFiles(workDir, "TemplateTests.sln*") |> Array.exactlyOne
@@ -277,4 +338,6 @@ for t in tests do
     | StaticHtml outputDir -> testStaticHtml t outputDir
     | NpmPackage outputDir -> testNpmPackage t outputDir
 
-printfn "All %d templates passed." tests.Length
+if typeScript then typeCheck ()
+
+printfn "All %d templates passed%s." tests.Length (if typeScript then " with TypeScript output" else "")

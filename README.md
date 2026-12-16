@@ -20,6 +20,12 @@ Build release packages:
 dotnet fsi test-templates.fsx <path-to-nupkg> build/tests
 ```
 
+`TestTemplatesTypeScript` (also part of `CI-Release`) does the same under `build/tests-ts` with TypeScript output turned on for all the projects, which the templates have off by default, and type-checks the generated `.ts` files with `tsc`. It needs `npm`. To run it on an existing package:
+
+```powershell
+dotnet fsi test-templates.fsx <path-to-nupkg> build/tests-ts --typescript
+```
+
 Install and test a generated package locally:
 
 ```powershell
