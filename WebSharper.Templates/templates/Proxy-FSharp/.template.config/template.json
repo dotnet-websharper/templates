@@ -66,6 +66,45 @@
       "replaces": "selectedframework",
       "defaultValue": "net11.0",
       "displayName": "Framework"
+    },
+    "IncludeSample": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "displayName": "Include sample code",
+      "description": "Include the sample code. If false, only a minimal project is created."
+    },
+    "TypeScriptMode": {
+      "type": "parameter",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "JavaScript",
+          "description": "JavaScript only. Projects that generate TypeScript have no types for this library.",
+          "displayName": "JavaScript"
+        },
+        {
+          "choice": "JavaScriptWithDefinitions",
+          "description": "JavaScript and TypeScript declarations (.d.ts), for projects that generate declarations.",
+          "displayName": "JavaScript with TypeScript definitions"
+        },
+        {
+          "choice": "TypeScript",
+          "description": "JavaScript and TypeScript modules (.ts), for projects that generate TypeScript.",
+          "displayName": "TypeScript"
+        }
+      ],
+      "defaultValue": "JavaScriptWithDefinitions",
+      "displayName": "TypeScript mode",
+      "description": "What WebSharper packs into the library, for the projects that reference it."
+    },
+    "TypeScriptOutput": {
+      "type": "computed",
+      "value": "(TypeScriptMode == \"TypeScript\")"
+    },
+    "TypeScriptDefinitions": {
+      "type": "computed",
+      "value": "(TypeScriptMode == \"JavaScriptWithDefinitions\")"
     }
   }
 }

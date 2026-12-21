@@ -5,7 +5,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!--#if (IncludeSample) -->
     <Compile Include="Remoting.fs" />
+    <!--#endif -->
     <Compile Include="Client.fs" />
     <Compile Include="Site.fs" />
     <Compile Include="Startup.fs" />

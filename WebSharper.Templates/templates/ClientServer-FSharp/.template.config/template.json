@@ -11,6 +11,25 @@
   "shortName": "websharper-web",
   "sourceName": "WebSharper.ClientServer.FSharp",
   "preferNameDirectory": true,
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(IncludeSample)",
+          "exclude": [ "minimal/**" ]
+        },
+        {
+          "condition": "(!IncludeSample)",
+          "exclude": [ "Client.fs", "Site.fs", "Main.html", "Remoting.fs" ],
+          "rename": {
+            "minimal/Client.fs": "Client.fs",
+            "minimal/Site.fs": "Site.fs",
+            "minimal/Main.html": "Main.html"
+          }
+        }
+      ]
+    }
+  ],
   "symbols": {
     "VitePort": {
       "type": "generated",
@@ -64,6 +83,45 @@
       "replaces": "selectedframework",
       "defaultValue": "net11.0",
       "displayName": "Framework"
+    },
+    "IncludeSample": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "displayName": "Include sample code",
+      "description": "Include the sample code. If false, only a minimal project is created."
+    },
+    "TypeScriptMode": {
+      "type": "parameter",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "JavaScript",
+          "description": "JavaScript only. Release builds bundle it with esbuild.",
+          "displayName": "JavaScript"
+        },
+        {
+          "choice": "JavaScriptWithDefinitions",
+          "description": "JavaScript, with TypeScript declarations (.d.ts) next to it in Debug builds. Release builds bundle the JavaScript with esbuild.",
+          "displayName": "JavaScript with TypeScript definitions"
+        },
+        {
+          "choice": "TypeScript",
+          "description": "TypeScript (.ts) too, next to the JavaScript. Release builds bundle the TypeScript with esbuild.",
+          "displayName": "TypeScript"
+        }
+      ],
+      "defaultValue": "JavaScriptWithDefinitions",
+      "displayName": "TypeScript mode",
+      "description": "What WebSharper generates from the client-side code, and what esbuild bundles in Release."
+    },
+    "TypeScriptOutput": {
+      "type": "computed",
+      "value": "(TypeScriptMode == \"TypeScript\")"
+    },
+    "TypeScriptDefinitions": {
+      "type": "computed",
+      "value": "(TypeScriptMode == \"JavaScriptWithDefinitions\")"
     }
   }
 }

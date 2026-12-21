@@ -2,11 +2,15 @@
 // `dotnet new`, builds them in one solution in Release, then starts the web projects
 // and checks that they serve their pages and the scripts those pages reference.
 //
-// Usage: dotnet fsi test-templates.fsx <WebSharper.Templates nupkg> <work folder> [--typescript]
+// Usage: dotnet fsi test-templates.fsx <WebSharper.Templates nupkg> <work folder>
+//            [--typescript-mode JavaScript|JavaScriptWithDefinitions|TypeScript] [--typescript] [--no-sample]
 //
-// With --typescript, the projects are built with TypeScript output (WebSharperTypeScriptOutput,
-// off by default in the templates), and the generated .ts files are type-checked with tsc
-// (installed with npm into the work folder) after the other checks.
+// --typescript-mode is passed to the templates that have that mode (the default is the default of
+// each template); --typescript is short for --typescript-mode TypeScript.
+// In TypeScript mode, the generated .ts files are type-checked with tsc (installed with npm
+// into the work folder) after the other checks. In JavaScript mode, no .d.ts file may be generated.
+// With --no-sample, the templates are created without their sample code (--include-sample false),
+// and only the pages that are there without it are checked.
 //
 // The work folder is deleted and recreated. The package is installed into a custom
 // template hive inside it, so templates installed for the user are left untouched.
@@ -24,13 +28,35 @@ open System.Net.Sockets
 open System.Text.RegularExpressions
 open System.Threading
 
-let args = fsi.CommandLineArgs |> Array.skip 1
-let typeScript = args |> Array.contains "--typescript"
+let usage =
+    "Usage: dotnet fsi test-templates.fsx <WebSharper.Templates nupkg> <work folder> " +
+    "[--typescript-mode JavaScript|JavaScriptWithDefinitions|TypeScript] [--typescript] [--no-sample]"
+
+let typeScriptModes = [ "JavaScript"; "JavaScriptWithDefinitions"; "TypeScript" ]
+
+/// Positional arguments, the TypeScript mode given (if any) and whether the sample code is included.
+let positional, typeScriptMode, includeSample =
+    let rec parse args (pos, mode, sample) =
+        match args with
+        | [] -> List.rev pos, mode, sample
+        | "--typescript" :: rest -> parse rest (pos, Some "TypeScript", sample)
+        | "--typescript-mode" :: m :: rest ->
+            match typeScriptModes |> List.tryFind (fun x -> String.Equals(x, m, StringComparison.OrdinalIgnoreCase)) with
+            | Some m -> parse rest (pos, Some m, sample)
+            | None -> failwithf "Unknown TypeScript mode: %s\n%s" m usage
+        | "--no-sample" :: rest -> parse rest (pos, mode, false)
+        | a :: _ when a.StartsWith "--" -> failwithf "Unknown option: %s\n%s" a usage
+        | a :: rest -> parse rest (a :: pos, mode, sample)
+    parse (fsi.CommandLineArgs |> Array.skip 1 |> List.ofArray) ([], None, true)
+
+/// The mode the projects are created with, the default of most templates if not given.
+let effectiveMode = typeScriptMode |> Option.defaultValue "JavaScriptWithDefinitions"
+let typeScript = effectiveMode = "TypeScript"
 
 let nupkg, workDir =
-    match args |> Array.filter ((<>) "--typescript") with
-    | [| nupkg; workDir |] -> Path.GetFullPath nupkg, Path.GetFullPath workDir
-    | _ -> failwith "Usage: dotnet fsi test-templates.fsx <WebSharper.Templates nupkg> <work folder> [--typescript]"
+    match positional with
+    | [ nupkg; workDir ] -> Path.GetFullPath nupkg, Path.GetFullPath workDir
+    | _ -> failwith usage
 
 if not (File.Exists nupkg) then
     failwithf "Template package not found: %s" nupkg
@@ -76,6 +102,17 @@ let tests =
         { ShortName = "websharper-html"; Lang = "F#"; Name = "Fs.Html"; Check = StaticHtml "bin/html" }
         { ShortName = "websharper-html"; Lang = "C#"; Name = "Cs.Html"; Check = StaticHtml "bin/html" }
     ]
+
+/// Pages that only the sample code has.
+let samplePaths = set [ "/about"; "/user/42" ]
+
+/// Whether a template has a TypeScript mode: extensions and services have no client-side output,
+/// and an SPA project does not write declarations.
+let hasTypeScriptMode (t: TemplateTest) mode =
+    match t.ShortName with
+    | "websharper-ext" | "websharper-svc" -> false
+    | "websharper-spa" -> mode <> "JavaScriptWithDefinitions"
+    | _ -> true
 
 /// Project references added on top of the templates, to also test cross-project compilation.
 let references =
@@ -128,6 +165,17 @@ let localScripts html = localUrls scriptRegex html
 /// bundle has no CSS, so a missing one is only reported.
 let localStyles html = localUrls styleRegex html
 
+let bundleCallRegex = Regex("""\bwsbundle\.([\w$]+)""")
+
+/// Checks that what a page calls on its bundle is exported by the scripts of the page.
+let checkBundleCalls (name: string) (page: string) (html: string) (scripts: string list) =
+    let calls = [ for m in bundleCallRegex.Matches html -> m.Groups[1].Value ] |> List.distinct
+    for call in calls do
+        // esbuild writes the exports of a bundle as {name:()=>value}
+        let export = Regex("(?<![\\w$])" + Regex.Escape call + "\\s*:\\s*\\(\\)\\s*=>")
+        if not (scripts |> List.exists export.IsMatch) then
+            failwithf "%s: %s calls wsbundle.%s, which is not exported by its scripts" name page call
+
 let freePort () =
     let listener = new TcpListener(IPAddress.Loopback, 0)
     listener.Start()
@@ -164,17 +212,21 @@ let testSite (t: TemplateTest) (checks: (string * string) list) =
             | Error _ when DateTime.Now < deadline -> Thread.Sleep 500; waitForStart ()
             | Error e -> fail ("server did not start: " + e.Message)
         waitForStart ()
-        for path, expected in checks do
+        for path, expected in checks |> List.filter (fun (path, _) -> includeSample || not (samplePaths.Contains path)) do
             let body = try get (baseUrl + path) with e -> fail e.Message
             if not (body.Contains expected) then
                 fail (sprintf "GET %s does not contain '%s'" path expected)
             let assetUrl (asset: string) =
                 if asset.StartsWith "/" then baseUrl + asset
                 else Uri(Uri(baseUrl + path), asset).ToString()
-            for script in localScripts body do
-                let url = assetUrl script
-                try get url |> ignore with e -> fail e.Message
-                printfn "  %s%s -> %s ok" t.Name path url
+            let scripts =
+                [
+                    for script in localScripts body do
+                        let url = assetUrl script
+                        yield (try get url with e -> fail e.Message)
+                        printfn "  %s%s -> %s ok" t.Name path url
+                ]
+            checkBundleCalls t.Name path body scripts
             for style in localStyles body do
                 match tryGet (assetUrl style) with
                 | Ok (status, _) when status >= 200 && status < 300 -> ()
@@ -200,6 +252,7 @@ let testStaticHtml (t: TemplateTest) (outputDir: string) =
         for script in localScripts html do
             if not (File.Exists (assetPath script)) then
                 failwithf "%s: %s references missing script %s" t.Name page script
+        checkBundleCalls t.Name page html [ for script in localScripts html -> File.ReadAllText (assetPath script) ]
         for style in localStyles html do
             if not (File.Exists (assetPath style)) then
                 printfn "  warning: %s: %s references missing stylesheet %s" t.Name page style
@@ -212,14 +265,35 @@ let testNpmPackage (t: TemplateTest) (outputDir: string) =
         if not (File.Exists path) then
             failwithf "%s: missing npm output %s" t.Name path
     // with TypeScript output, the .ts modules take the place of the .d.ts declarations
-    let types = if typeScript then "index.ts" else "index.d.ts"
+    let types =
+        match effectiveMode with
+        | "TypeScript" -> Some "index.ts"
+        | "JavaScriptWithDefinitions" -> Some "index.d.ts"
+        | _ -> None
     require "package.json"
     require "index.js"
-    require types
+    types |> Option.iter require
+    // package.json points to the types of the mode
+    let packageJson = File.ReadAllText(Path.Combine(dir, "package.json"))
+    match types with
+    | Some types when not (packageJson.Contains(sprintf "\"types\": \"%s\"" types)) ->
+        failwithf "%s: package.json does not point to %s" t.Name types
+    | None when packageJson.Contains "\"types\"" ->
+        failwithf "%s: package.json has types without TypeScript output" t.Name
+    | _ -> ()
     let maps = Directory.GetFiles(dir, "*.js.map", SearchOption.AllDirectories)
     if Array.isEmpty maps then
         failwithf "%s: no source maps generated in %s" t.Name dir
-    printfn "%s: npm package ok (index.js, %s, %d source maps)" t.Name types maps.Length
+    printfn "%s: npm package ok (index.js, %s, %d source maps)" t.Name (defaultArg types "no types") maps.Length
+
+/// In JavaScript mode, checks that no TypeScript declarations are generated.
+let checkNoDeclarations () =
+    let files =
+        Directory.GetFiles(workDir, "*.d.ts", SearchOption.AllDirectories)
+        |> Array.filter (fun f -> not (f.Contains "node_modules"))
+    if not (Array.isEmpty files) then
+        failwithf "TypeScript declarations generated in JavaScript mode: %s" (String.Join(", ", Array.truncate 5 files))
+    printfn "No TypeScript declarations generated in JavaScript mode"
 
 /// Runs an npm command, through cmd on Windows where npm is a script.
 let npm (dir: string) (arguments: string list) =
@@ -308,22 +382,21 @@ let nugetConfig =
     ]
 File.WriteAllText(Path.Combine(workDir, "NuGet.Config"), nugetConfig)
 
-if typeScript then
-    // TypeScript output for all the projects
-    File.WriteAllText(Path.Combine(workDir, "Directory.Build.props"), String.concat "\n" [
-        "<Project>"
-        "  <PropertyGroup>"
-        "    <WebSharperTypeScriptOutput>true</WebSharperTypeScriptOutput>"
-        "  </PropertyGroup>"
-        "</Project>"
-    ])
-
 run workDir [ "new"; "install"; nupkg; "--debug:custom-hive"; hive ]
 run workDir [ "new"; "sln"; "-n"; "TemplateTests" ]
 let solution = Directory.GetFiles(workDir, "TemplateTests.sln*") |> Array.exactlyOne
 
+/// Template options of the test run.
+let templateOptions (t: TemplateTest) =
+    [
+        match typeScriptMode with
+        | Some m when hasTypeScriptMode t m -> yield! [ "--typescript-mode"; m ]
+        | _ -> ()
+        if not includeSample then yield! [ "--include-sample"; "false" ]
+    ]
+
 for t in tests do
-    run workDir [ "new"; t.ShortName; "-lang"; t.Lang; "-o"; t.Name; "--debug:custom-hive"; hive ]
+    run workDir ([ "new"; t.ShortName; "-lang"; t.Lang; "-o"; t.Name; "--debug:custom-hive"; hive ] @ templateOptions t)
     run workDir [ "sln"; solution; "add"; projectFile t.Name ]
 
 for project, refs in references do
@@ -339,5 +412,6 @@ for t in tests do
     | NpmPackage outputDir -> testNpmPackage t outputDir
 
 if typeScript then typeCheck ()
+if effectiveMode = "JavaScript" then checkNoDeclarations ()
 
-printfn "All %d templates passed%s." tests.Length (if typeScript then " with TypeScript output" else "")
+printfn "All %d templates passed (TypeScript mode %s%s)." tests.Length effectiveMode (if includeSample then "" else ", without sample code")

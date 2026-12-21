@@ -4,6 +4,26 @@ Dotnet `dotnet new` templates for WebSharper.
 
 All templates default to `net11.0`. Use `--framework` to select an older target framework.
 
+Two options select what a project is created with:
+
+- `--include-sample false` creates it without the sample code, with only the minimal code it needs to build and run.
+- `--typescript-mode` selects whether WebSharper also generates TypeScript, set in the project's `wsconfig.json`:
+
+| Template | `JavaScript` | `JavaScriptWithDefinitions` | `TypeScript` |
+|---|---|---|---|
+| `websharper-web` | esbuild bundles the JavaScript in Release | also `.d.ts` files in Debug (default) | esbuild bundles the TypeScript in Release |
+| `websharper-html` | esbuild bundles the JavaScript | also `.d.ts` files (default) | esbuild bundles the TypeScript |
+| `websharper-spa` | esbuild processes the JavaScript bundle in Release (default) | - | esbuild processes the TypeScript bundle in Release |
+| `websharper-min` | JavaScript modules in `wwwroot` | also `.d.ts` files (default) | also `.ts` modules |
+| `websharper-npm` | JavaScript package without types | `.d.ts` files are the types of the package (default) | `.ts` modules are the types of the package |
+| `websharper-lib`, `websharper-prx` | the library has JavaScript only | also `.d.ts` files (default), for the projects that reference it | also `.ts` modules, for the projects that reference it |
+
+`websharper-svc` and `websharper-ext` have no client-side output, so they have no `--typescript-mode`.
+
+```powershell
+dotnet new websharper-web -o MyApp --include-sample false --typescript-mode TypeScript
+```
+
 ## Building
 
 This repository produces NuGet packages implementing `dotnet new` templates. It does not require Visual Studio or local vsix tools to build; use the included build script to create release packages.
@@ -20,10 +40,11 @@ Build release packages:
 dotnet fsi test-templates.fsx <path-to-nupkg> build/tests
 ```
 
-`TestTemplatesTypeScript` (also part of `CI-Release`) does the same under `build/tests-ts` with TypeScript output turned on for all the projects, which the templates have off by default, and type-checks the generated `.ts` files with `tsc`. It needs `npm`. To run it on an existing package:
+`TestTemplatesTypeScript` (also part of `CI-Release`) does the same under `build/tests-ts` with `--typescript-mode TypeScript` for all the projects, and type-checks the generated `.ts` files with `tsc`. It needs `npm`. `TestTemplatesMinimal` (also part of `CI-Release`) tests the templates under `build/tests-min` with `--include-sample false --typescript-mode JavaScript`, and checks that no `.d.ts` files are generated. To run these on an existing package:
 
 ```powershell
-dotnet fsi test-templates.fsx <path-to-nupkg> build/tests-ts --typescript
+dotnet fsi test-templates.fsx <path-to-nupkg> build/tests-ts --typescript-mode TypeScript
+dotnet fsi test-templates.fsx <path-to-nupkg> build/tests-min --typescript-mode JavaScript --no-sample
 ```
 
 Install and test a generated package locally:

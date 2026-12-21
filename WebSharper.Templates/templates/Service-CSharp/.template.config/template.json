@@ -11,6 +11,23 @@
   "shortName": "websharper-svc",
   "sourceName": "WebSharper.Svc.CSharp",
   "preferNameDirectory": true,
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(IncludeSample)",
+          "exclude": [ "minimal/**" ]
+        },
+        {
+          "condition": "(!IncludeSample)",
+          "exclude": [ "Service.cs" ],
+          "rename": {
+            "minimal/Service.cs": "Service.cs"
+          }
+        }
+      ]
+    }
+  ],
   "symbols": {
     "Framework": {
       "type": "parameter",
@@ -60,6 +77,13 @@
     "needsLangVersion": {
       "type": "computed",
       "value": "Framework == \"net5.0\""
+    },
+    "IncludeSample": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "displayName": "Include sample code",
+      "description": "Include the sample code. If false, only a minimal project is created."
     }
   }
 }

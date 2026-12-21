@@ -129,7 +129,8 @@ Target.create "PackageTemplates" <| fun _ ->
                             }
         }) "WebSharper.Templates/WebSharper.Templates.csproj"
 
-let testTemplates (typeScript: bool) =
+/// Tests the templates in build/<folder>, options are passed to test-templates.fsx.
+let testTemplates (folder: string) (options: string) =
     let packageFolder =
         Environment.environVarOrNone "WSPackageFolder" |> Option.defaultValue "build" |> Path.GetFullPath
     let nupkg =
@@ -139,17 +140,22 @@ let testTemplates (typeScript: bool) =
             // version is not computed when running with --single-target, test the latest package
             Directory.GetFiles(packageFolder, "WebSharper.Templates.*.nupkg")
             |> Array.maxBy File.GetLastWriteTimeUtc
-    let workDir = __SOURCE_DIRECTORY__ </> "build" </> (if typeScript then "tests-ts" else "tests")
-    let res = DotNet.exec id "fsi" (sprintf "test-templates.fsx \"%s\" \"%s\"%s" nupkg workDir (if typeScript then " --typescript" else ""))
+    let workDir = __SOURCE_DIRECTORY__ </> "build" </> folder
+    let res = DotNet.exec id "fsi" (sprintf "test-templates.fsx \"%s\" \"%s\" %s" nupkg workDir options)
     if not res.OK then
         failwithf "Template tests failed, see %s" workDir
 
+// the templates with their default options: sample code, JavaScript with TypeScript definitions
 Target.create "TestTemplatesRelease" <| fun _ ->
-    testTemplates false
+    testTemplates "tests" ""
 
-// the templates with TypeScript output turned on, which they have off by default
+// the templates with TypeScript output, which they have off by default
 Target.create "TestTemplatesTypeScript" <| fun _ ->
-    testTemplates true
+    testTemplates "tests-ts" "--typescript-mode TypeScript"
+
+// the templates without sample code, generating JavaScript only
+Target.create "TestTemplatesMinimal" <| fun _ ->
+    testTemplates "tests-min" "--typescript-mode JavaScript --no-sample"
 
 "WS-Update"
     ==> "SetVersions"
@@ -165,6 +171,7 @@ Target.create "TestTemplatesTypeScript" <| fun _ ->
 "PackageTemplates"
     ==> "TestTemplatesRelease"
     ==> "TestTemplatesTypeScript"
+    ==> "TestTemplatesMinimal"
     ==> "CI-Release"
 
 Target.runOrDefault "WS-Package"

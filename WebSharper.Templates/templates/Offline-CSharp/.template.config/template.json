@@ -11,6 +11,25 @@
   "shortName": "websharper-html",
   "sourceName": "WebSharper.Offline.CSharp",
   "preferNameDirectory": true,
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(IncludeSample)",
+          "exclude": [ "minimal/**" ]
+        },
+        {
+          "condition": "(!IncludeSample)",
+          "exclude": [ "Client.cs", "Main.cs", "Main.html" ],
+          "rename": {
+            "minimal/Client.cs": "Client.cs",
+            "minimal/Main.cs": "Main.cs",
+            "minimal/Main.html": "Main.html"
+          }
+        }
+      ]
+    }
+  ],
   "symbols": {
     "Framework": {
       "type": "parameter",
@@ -70,6 +89,45 @@
     "needsLangVersion": {
       "type": "computed",
       "value": "Framework == \"netstandard2.0\" || Framework == \"netstandard2.1\" || Framework == \"net5.0\""
+    },
+    "IncludeSample": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "displayName": "Include sample code",
+      "description": "Include the sample code. If false, only a minimal project is created."
+    },
+    "TypeScriptMode": {
+      "type": "parameter",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "JavaScript",
+          "description": "JavaScript only, bundled with esbuild for the HTML pages.",
+          "displayName": "JavaScript"
+        },
+        {
+          "choice": "JavaScriptWithDefinitions",
+          "description": "JavaScript, with TypeScript declarations (.d.ts) next to it. esbuild bundles the JavaScript for the HTML pages.",
+          "displayName": "JavaScript with TypeScript definitions"
+        },
+        {
+          "choice": "TypeScript",
+          "description": "TypeScript (.ts) too, next to the JavaScript. esbuild bundles the TypeScript for the HTML pages.",
+          "displayName": "TypeScript"
+        }
+      ],
+      "defaultValue": "JavaScriptWithDefinitions",
+      "displayName": "TypeScript mode",
+      "description": "What WebSharper generates from the client-side code, and what esbuild bundles for the HTML pages."
+    },
+    "TypeScriptOutput": {
+      "type": "computed",
+      "value": "(TypeScriptMode == \"TypeScript\")"
+    },
+    "TypeScriptDefinitions": {
+      "type": "computed",
+      "value": "(TypeScriptMode == \"JavaScriptWithDefinitions\")"
     }
   }
 }

@@ -7,9 +7,20 @@ const prebundles = readdirSync('./build/');
 
 prebundles.forEach(file => {
   if (file.endsWith('.js')) {
+//#if (TypeScriptOutput)
+    // with "ts": true in wsconfig.json, the bundle is also written as TypeScript, esbuild uses that
+    const typeScript = file.replace(/(\.min)?\.js$/, '.ts');
+    const source = prebundles.includes(typeScript) ? typeScript : file;
+//#endif
     var options =
     {
+//#if (TypeScriptOutput)
+      entryPoints: ['./build/' + source],
+      // class fields without a value are only type declarations
+      tsconfigRaw: { compilerOptions: { useDefineForClassFields: false } },
+//#else
       entryPoints: ['./build/' + file],
+//#endif
       bundle: true,
       minify: true,
       format: 'iife',
