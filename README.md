@@ -20,7 +20,7 @@ Two options select what a project is created with:
 
 `websharper-svc` and `websharper-ext` have no client-side output, so they have no `--typescript-mode`.
 
-With `TypeScript`, Debug and Release builds of the templates in the first five rows also type-check the generated TypeScript with the TypeScript compiler, so wrong `Inline`s and bindings are build errors. The compiler comes from the `Microsoft.TypeScript.MSBuild` package, as in other ASP.NET Core projects. The settings are in `tsconfig.json`. The types of npm packages that you bind to are found after `npm install`. To describe scripts that have no types, add a `.d.ts` file next to it. A library has no TypeScript files on disk, its code is checked in the projects that reference it.
+With `TypeScript`, Debug and Release builds of the templates in the first five rows also type-check the generated TypeScript with the TypeScript compiler, so wrong `Inline`s and bindings are build errors. The projects only reference the `Microsoft.TypeScript.MSBuild` package for this, as other ASP.NET Core projects do, and have the settings in `tsconfig.json`. The types of npm packages that you bind to are found after `npm install`. To describe scripts that have no types, add a `.d.ts` file next to `tsconfig.json`. A library has no TypeScript files on disk, its code is checked in the projects that reference it.
 
 ```powershell
 dotnet new websharper-web -o MyApp --include-sample false --typescript-mode TypeScript

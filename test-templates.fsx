@@ -283,6 +283,10 @@ let testNpmPackage (t: TemplateTest) (outputDir: string) =
     let maps = Directory.GetFiles(dir, "*.js.map", SearchOption.AllDirectories)
     if Array.isEmpty maps then
         failwithf "%s: no source maps generated in %s" t.Name dir
+    // a build without changes must keep the output
+    run workDir [ "build"; projectFile t.Name; "-c"; "Release"; "-nr:false" ]
+    require "package.json"
+    require "index.js"
     printfn "%s: npm package ok (index.js, %s, %d source maps)" t.Name (defaultArg types "no types") maps.Length
 
 /// In JavaScript mode, checks that no TypeScript declarations are generated.
@@ -303,7 +307,7 @@ let hasTypeCheck (t: TemplateTest) =
 /// The configuration files that the TypeCheck target of a project wrote for tsc, listing the files to check.
 let typeCheckConfigs (t: TemplateTest) configuration =
     let obj = Path.Combine(workDir, t.Name, "obj", configuration)
-    if Directory.Exists obj then Directory.GetFiles(obj, "tsconfig.json", SearchOption.AllDirectories) else [||]
+    if Directory.Exists obj then Directory.GetFiles(obj, "*.websharper.tsconfig.json", SearchOption.AllDirectories) else [||]
 
 /// Projects have what the type check needs only in TypeScript mode, and then the build ran it on their output.
 let checkTypeCheckRan () =
@@ -317,9 +321,8 @@ let checkTypeCheckRan () =
             failwithf "%s: %s TypeScript package in TypeScript mode %s" t.Name (if expected then "no" else "unexpected") effectiveMode
         if expected then
             let files = typeCheckConfigs t "Release" |> Array.sumBy (fun f -> Regex.Matches(File.ReadAllText f, "\\.tsx?\"").Count)
-            // the include pattern *.d.ts is one of them
-            if files < 2 then failwithf "%s: the build did not type-check any .ts file" t.Name
-            printfn "%s: %d .ts files type-checked by the build" t.Name (files - 1)
+            if files = 0 then failwithf "%s: the build did not type-check any .ts file" t.Name
+            printfn "%s: %d .ts files type-checked by the build" t.Name files
 
 /// Runs dotnet and returns its exit code and output.
 let tryRun (dir: string) (arguments: string list) =
