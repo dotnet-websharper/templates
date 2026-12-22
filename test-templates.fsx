@@ -7,8 +7,7 @@
 //
 // --typescript-mode is passed to the templates that have that mode (the default is the default of
 // each template); --typescript is short for --typescript-mode TypeScript.
-// In TypeScript mode, the projects type-check their generated .ts files in the build, which needs npm. Tests that
-// they did, and that a wrong inline fails the build. In JavaScript mode, no .d.ts file may be generated.
+// In TypeScript mode, the projects type-check their generated .ts files in the build. Tests that they did, and that a wrong inline fails the build. In JavaScript mode, no .d.ts file may be generated.
 // With --no-sample, the templates are created without their sample code (--include-sample false),
 // and only the pages that are there without it are checked.
 //
@@ -313,9 +312,9 @@ let checkTypeCheckRan () =
         let file name = Path.Combine(workDir, t.Name, name)
         if File.Exists(file "tsconfig.json") <> expected then
             failwithf "%s: %s tsconfig.json in TypeScript mode %s" t.Name (if expected then "no" else "unexpected") effectiveMode
-        let hasPackage = File.Exists(file "package.json") && File.ReadAllText(file "package.json").Contains "\"typescript\""
+        let hasPackage = File.ReadAllText(projectFile t.Name).Contains "Microsoft.TypeScript.MSBuild"
         if hasPackage <> expected then
-            failwithf "%s: %s typescript package in TypeScript mode %s" t.Name (if expected then "no" else "unexpected") effectiveMode
+            failwithf "%s: %s TypeScript package in TypeScript mode %s" t.Name (if expected then "no" else "unexpected") effectiveMode
         if expected then
             let files = typeCheckConfigs t "Release" |> Array.sumBy (fun f -> Regex.Matches(File.ReadAllText f, "\\.tsx?\"").Count)
             // the include pattern *.d.ts is one of them

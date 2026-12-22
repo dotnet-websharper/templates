@@ -2,6 +2,10 @@
 
   <PropertyGroup>
     <TargetFramework>selectedframework</TargetFramework>
+    <!--#if (TypeScriptOutput) -->
+    <!-- The TypeScript package would compile before WebSharper writes the files, the TypeCheck target runs it instead -->
+    <TypeScriptCompileBlocked>true</TypeScriptCompileBlocked>
+    <!--#endif -->
     <StartAction>Program</StartAction>
     <StartProgram>dotnet</StartProgram>
     <StartArguments>serve</StartArguments>
@@ -25,11 +29,15 @@
     <PackageReference Include="WebSharper" />    
     <PackageReference Include="WebSharper.FSharp" />
     <PackageReference Include="WebSharper.UI" />
+    <!--#if (TypeScriptOutput) -->
+    <PackageReference Include="Microsoft.TypeScript.MSBuild" Version="7.0.1" PrivateAssets="all" />
+    <!--#endif -->
   </ItemGroup>
 
   <!--#if (TypeScriptOutput) -->
-  <!-- Type-check the TypeScript written by WebSharper, so that wrong inlines and bindings are build errors.
-       Settings are in tsconfig.json. Only the files of this build are checked, and the .d.ts files next to the project. -->
+  <!-- Type-check the TypeScript written by WebSharper with the compiler of Microsoft.TypeScript.MSBuild, so that wrong
+       inlines and bindings are build errors. Settings are in tsconfig.json. Only the files of this build are checked,
+       and the .d.ts files next to the project. -->
   <Target Name="TypeCheck" AfterTargets="WebSharperCompile" Condition=" '$(DesignTimeBuild)' != 'true' ">
     <ReadLinesFromFile File="$(WebSharperOutputFilesList)">
       <Output TaskParameter="Lines" ItemName="_GeneratedFile" />
@@ -44,8 +52,9 @@
       <_TypeCheckContent>{ "extends": "$(MSBuildProjectDirectory)/tsconfig.json", "include": [ "$(MSBuildProjectDirectory)/*.d.ts" ], "files": [ "$(_TypeCheckFiles)" ] }</_TypeCheckContent>
     </PropertyGroup>
     <WriteLinesToFile File="$(_TypeCheckConfig)" Lines="$(_TypeCheckContent.Replace('\', '/'))" Overwrite="true" />
-    <Exec Command="npm install" Condition="!Exists('$(MSBuildProjectDirectory)/node_modules/typescript')" />
-    <Exec Command="node node_modules/typescript/bin/tsc --pretty false -p &quot;$(_TypeCheckConfig)&quot;" Condition=" '$(_TypeCheckFiles)' != '' " />
+    <!-- NuGet packages may not keep the execute permission -->
+    <Exec Command="test -x &quot;$(TscExe)&quot; || chmod +x &quot;$(TscExe)&quot;" Condition="!$(TscExe.EndsWith('.exe'))" />
+    <Exec Command="&quot;$(TscExe)&quot; --pretty false -p &quot;$(_TypeCheckConfig)&quot;" Condition=" '$(_TypeCheckFiles)' != '' " />
   </Target>
   <!--#endif -->
 

@@ -16,7 +16,7 @@
       "modifiers": [
         {
           "condition": "(!TypeScriptOutput)",
-          "exclude": [ "package.json", "tsconfig.json" ]
+          "exclude": [ "tsconfig.json" ]
         }
       ]
     }
