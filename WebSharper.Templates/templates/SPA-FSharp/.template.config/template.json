@@ -15,6 +15,10 @@
     {
       "modifiers": [
         {
+          "condition": "(!TypeScriptOutput)",
+          "exclude": [ "tsconfig.json" ]
+        },
+        {
           "condition": "(IncludeSample)",
           "exclude": [ "minimal/**" ]
         },
@@ -101,7 +105,7 @@
         },
         {
           "choice": "TypeScript",
-          "description": "The bundle as TypeScript (.ts) too, next to the JavaScript. Release builds process the TypeScript with esbuild.",
+          "description": "The bundle as TypeScript (.ts) too, next to the JavaScript. Release builds process the TypeScript with esbuild. Builds type-check it with the TypeScript compiler.",
           "displayName": "TypeScript"
         }
       ],

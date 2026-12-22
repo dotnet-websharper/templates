@@ -11,6 +11,16 @@
   "shortName": "websharper-min",
   "sourceName": "WebSharper.Min.CSharp",
   "preferNameDirectory": true,
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(!TypeScriptOutput)",
+          "exclude": [ "package.json", "tsconfig.json" ]
+        }
+      ]
+    }
+  ],
   "symbols": {
     "Framework": {
       "type": "parameter",
@@ -84,7 +94,7 @@
         },
         {
           "choice": "TypeScript",
-          "description": "TypeScript modules (.ts) too, next to the JavaScript modules that the pages load.",
+          "description": "TypeScript modules (.ts) too, next to the JavaScript modules that the pages load. Builds type-check it with the TypeScript compiler.",
           "displayName": "TypeScript"
         }
       ],

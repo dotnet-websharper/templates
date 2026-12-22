@@ -9,6 +9,10 @@
 
   <ItemGroup>
     <None Include="wsconfig.json" />
+    <!--#if (TypeScriptOutput) -->
+    <None Include="package.json" />
+    <None Include="tsconfig.json" />
+    <!--#endif -->
   </ItemGroup>
 
   <ItemGroup>
@@ -16,5 +20,27 @@
     <PackageReference Include="WebSharper.CSharp" />
     <PackageReference Include="WebSharper.AspNetCore" />
   </ItemGroup>
+
+  <!--#if (TypeScriptOutput) -->
+  <!-- Type-check the TypeScript written by WebSharper, so that wrong inlines and bindings are build errors.
+       Settings are in tsconfig.json. Only the files of this build are checked, and the .d.ts files next to the project. -->
+  <Target Name="TypeCheck" AfterTargets="WebSharperCompile" Condition=" '$(DesignTimeBuild)' != 'true' ">
+    <ReadLinesFromFile File="$(WebSharperOutputFilesList)">
+      <Output TaskParameter="Lines" ItemName="_GeneratedFile" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_GeneratedTypeScript Include="@(_GeneratedFile->WithMetadataValue('Extension', '.ts'))" />
+      <_GeneratedTypeScript Include="@(_GeneratedFile->WithMetadataValue('Extension', '.tsx'))" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_TypeCheckFiles>@(_GeneratedTypeScript, '", "')</_TypeCheckFiles>
+      <_TypeCheckConfig>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)tsconfig.json</_TypeCheckConfig>
+      <_TypeCheckContent>{ "extends": "$(MSBuildProjectDirectory)/tsconfig.json", "include": [ "$(MSBuildProjectDirectory)/*.d.ts" ], "files": [ "$(_TypeCheckFiles)" ] }</_TypeCheckContent>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_TypeCheckConfig)" Lines="$(_TypeCheckContent.Replace('\', '/'))" Overwrite="true" />
+    <Exec Command="npm install" Condition="!Exists('$(MSBuildProjectDirectory)/node_modules/typescript')" />
+    <Exec Command="node node_modules/typescript/bin/tsc --pretty false -p &quot;$(_TypeCheckConfig)&quot;" Condition=" '$(_TypeCheckFiles)' != '' " />
+  </Target>
+  <!--#endif -->
 
 </Project>

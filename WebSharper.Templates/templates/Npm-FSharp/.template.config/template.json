@@ -15,6 +15,10 @@
     {
       "modifiers": [
         {
+          "condition": "(!TypeScriptOutput)",
+          "exclude": [ "tsconfig.json" ]
+        },
+        {
           "condition": "(IncludeSample)",
           "exclude": [ "minimal/**" ]
         },
@@ -107,7 +111,7 @@
         },
         {
           "choice": "TypeScript",
-          "description": "JavaScript with the same modules as TypeScript (.ts), which are also the types of the package.",
+          "description": "JavaScript with the same modules as TypeScript (.ts), which are also the types of the package. Builds type-check it with the TypeScript compiler.",
           "displayName": "TypeScript"
         }
       ],

@@ -7,8 +7,8 @@
 //
 // --typescript-mode is passed to the templates that have that mode (the default is the default of
 // each template); --typescript is short for --typescript-mode TypeScript.
-// In TypeScript mode, the generated .ts files are type-checked with tsc (installed with npm
-// into the work folder) after the other checks. In JavaScript mode, no .d.ts file may be generated.
+// In TypeScript mode, the projects type-check their generated .ts files in the build, which needs npm. Tests that
+// they did, and that a wrong inline fails the build. In JavaScript mode, no .d.ts file may be generated.
 // With --no-sample, the templates are created without their sample code (--include-sample false),
 // and only the pages that are there without it are checked.
 //
@@ -295,47 +295,90 @@ let checkNoDeclarations () =
         failwithf "TypeScript declarations generated in JavaScript mode: %s" (String.Join(", ", Array.truncate 5 files))
     printfn "No TypeScript declarations generated in JavaScript mode"
 
-/// Runs an npm command, through cmd on Windows where npm is a script.
-let npm (dir: string) (arguments: string list) =
-    printfn "> npm %s" (String.Join(" ", arguments))
-    let psi =
-        if OperatingSystem.IsWindows() then ProcessStartInfo("cmd", WorkingDirectory = dir, UseShellExecute = false)
-        else ProcessStartInfo("npm", WorkingDirectory = dir, UseShellExecute = false)
-    if OperatingSystem.IsWindows() then
-        for a in [ "/c"; "npm" ] do psi.ArgumentList.Add a
+/// Templates that write their client-side output to disk, and type-check it in TypeScript mode.
+let hasTypeCheck (t: TemplateTest) =
+    match t.ShortName with
+    | "websharper-web" | "websharper-spa" | "websharper-html" | "websharper-min" | "websharper-npm" -> true
+    | _ -> false
+
+/// The configuration files that the TypeCheck target of a project wrote for tsc, listing the files to check.
+let typeCheckConfigs (t: TemplateTest) configuration =
+    let obj = Path.Combine(workDir, t.Name, "obj", configuration)
+    if Directory.Exists obj then Directory.GetFiles(obj, "tsconfig.json", SearchOption.AllDirectories) else [||]
+
+/// Projects have what the type check needs only in TypeScript mode, and then the build ran it on their output.
+let checkTypeCheckRan () =
+    for t in tests do
+        let expected = typeScript && hasTypeCheck t
+        let file name = Path.Combine(workDir, t.Name, name)
+        if File.Exists(file "tsconfig.json") <> expected then
+            failwithf "%s: %s tsconfig.json in TypeScript mode %s" t.Name (if expected then "no" else "unexpected") effectiveMode
+        let hasPackage = File.Exists(file "package.json") && File.ReadAllText(file "package.json").Contains "\"typescript\""
+        if hasPackage <> expected then
+            failwithf "%s: %s typescript package in TypeScript mode %s" t.Name (if expected then "no" else "unexpected") effectiveMode
+        if expected then
+            let files = typeCheckConfigs t "Release" |> Array.sumBy (fun f -> Regex.Matches(File.ReadAllText f, "\\.tsx?\"").Count)
+            // the include pattern *.d.ts is one of them
+            if files < 2 then failwithf "%s: the build did not type-check any .ts file" t.Name
+            printfn "%s: %d .ts files type-checked by the build" t.Name (files - 1)
+
+/// Runs dotnet and returns its exit code and output.
+let tryRun (dir: string) (arguments: string list) =
+    printfn "> dotnet %s" (String.Join(" ", arguments))
+    let psi = ProcessStartInfo(dotnet, WorkingDirectory = dir, UseShellExecute = false, RedirectStandardOutput = true)
     for a in arguments do psi.ArgumentList.Add a
     use proc = Process.Start psi
+    let output = proc.StandardOutput.ReadToEnd()
     proc.WaitForExit()
-    if proc.ExitCode <> 0 then
-        failwithf "'npm %s' failed in %s (exit code %d)" (String.Join(" ", arguments)) dir proc.ExitCode
+    proc.ExitCode, output
 
-/// Type-checks the .ts files generated in the work folder, with the settings WebSharper checks its own output with.
-let typeCheck () =
-    File.WriteAllText(Path.Combine(workDir, "package.json"), """{ "private": true, "devDependencies": { "typescript": "5.8.3" } }""")
-    File.WriteAllText(Path.Combine(workDir, "tsconfig.json"), String.concat "\n" [
-        "{"
-        "  \"compilerOptions\": {"
-        "    \"noEmit\": true, \"skipLibCheck\": false, \"types\": [],"
-        "    \"target\": \"ES2022\", \"module\": \"ESNext\", \"moduleResolution\": \"Bundler\","
-        "    \"lib\": [ \"ES2023\", \"DOM\", \"DOM.Iterable\" ], \"allowImportingTsExtensions\": true"
-        "  },"
-        "  \"include\": [ \"*/**/*.ts\" ],"
-        // Source/ holds copies of the .NET sources for source maps, bin/Release and obj copies of the output
-        "  \"exclude\": [ \"**/node_modules/**\", \"**/Source/**\", \"**/obj/**\", \"**/bin/Release/**\", \".hive/**\" ]"
-        "}"
-    ])
-    npm workDir [ "install"; "--no-audit"; "--no-fund" ]
-    let files =
-        Directory.GetFiles(workDir, "*.ts", SearchOption.AllDirectories)
-        |> Array.filter (fun f -> not (f.Contains "node_modules"))
-    printfn "Type-checking the generated TypeScript (%d .ts files in the work folder)" files.Length
-    let psi = ProcessStartInfo("node", WorkingDirectory = workDir, UseShellExecute = false)
-    for a in [ Path.Combine("node_modules", "typescript", "bin", "tsc"); "-p"; "tsconfig.json" ] do psi.ArgumentList.Add a
-    use proc = Process.Start psi
-    proc.WaitForExit()
-    if proc.ExitCode <> 0 then
-        failwithf "The generated TypeScript has type errors (tsc exit code %d)" proc.ExitCode
-    printfn "TypeScript output ok"
+let wrongInlineFSharp = """module WrongInline
+
+open WebSharper
+open WebSharper.JavaScript
+
+[<JavaScript; Inline "$x.toUpperCase()">]
+let upper (x: int) = X<string>
+
+[<JavaScript>]
+let run () = upper 1
+"""
+
+let wrongInlineCSharp = """using WebSharper;
+using static WebSharper.JavaScript.Interop;
+
+[JavaScript]
+public static class WrongInline
+{
+    [Inline("$x.toUpperCase()")]
+    public static string Upper(int x) => X<string>();
+
+    public static string Run() => Upper(1);
+}
+"""
+
+/// Adds a module with a wrong inline to a project: its Debug build must fail with the type error. Then removes it:
+/// the project must build, although the .ts file of the module is still there.
+let testWrongInline (name: string) =
+    let project = projectFile name
+    let original = File.ReadAllText project
+    let fsharp = project.EndsWith ".fsproj"
+    let source = Path.Combine(workDir, name, if fsharp then "WrongInline.fs" else "WrongInline.cs")
+    let build () = tryRun workDir [ "build"; project; "-c"; "Debug"; "-nr:false" ]
+    File.WriteAllText(source, if fsharp then wrongInlineFSharp else wrongInlineCSharp)
+    if fsharp then
+        let i = original.IndexOf "<Compile "
+        File.WriteAllText(project, original.Insert(i, "<Compile Include=\"WrongInline.fs\" />\n    "))
+    let exitCode, output = build ()
+    if exitCode = 0 || not (Regex.IsMatch(output, @"WrongInline\.ts\(\d+,\d+\): error TS\d+: Property 'toUpperCase' does not exist")) then
+        failwithf "%s: a wrong inline was not reported as a type error (exit code %d)\n%s" name exitCode output
+    File.Delete source
+    File.WriteAllText(project, original)
+    let exitCode, output = build ()
+    if exitCode <> 0 then
+        failwithf "%s: the build failed after removing the wrong inline (exit code %d)\n%s" name exitCode output
+    let leftover = Directory.GetFiles(Path.Combine(workDir, name, "wwwroot"), "WrongInline.ts", SearchOption.AllDirectories)
+    printfn "%s: wrong inline reported by the build, not after removing it (%d leftover .ts file)" name leftover.Length
 
 /// The F# booster (wsfscservice) keeps running after a build, with its working directory in
 /// the first project it compiled, which keeps an earlier work folder locked on Windows. If the
@@ -411,7 +454,10 @@ for t in tests do
     | StaticHtml outputDir -> testStaticHtml t outputDir
     | NpmPackage outputDir -> testNpmPackage t outputDir
 
-if typeScript then typeCheck ()
+checkTypeCheckRan ()
+if typeScript then
+    testWrongInline "Fs.Web"
+    testWrongInline "Cs.Web"
 if effectiveMode = "JavaScript" then checkNoDeclarations ()
 
 printfn "All %d templates passed (TypeScript mode %s%s)." tests.Length effectiveMode (if includeSample then "" else ", without sample code")

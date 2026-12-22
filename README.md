@@ -20,6 +20,8 @@ Two options select what a project is created with:
 
 `websharper-svc` and `websharper-ext` have no client-side output, so they have no `--typescript-mode`.
 
+With `TypeScript`, Debug and Release builds of the templates in the first five rows also type-check the generated TypeScript with the TypeScript compiler, so wrong `Inline`s and bindings are build errors. This needs [Node.js](https://nodejs.org/), the first build runs `npm install`. The settings are in `tsconfig.json`. To describe scripts that have no types, add a `.d.ts` file next to it. A library has no TypeScript files on disk, its code is checked in the projects that reference it.
+
 ```powershell
 dotnet new websharper-web -o MyApp --include-sample false --typescript-mode TypeScript
 ```
@@ -40,7 +42,7 @@ Build release packages:
 dotnet fsi test-templates.fsx <path-to-nupkg> build/tests
 ```
 
-`TestTemplatesTypeScript` (also part of `CI-Release`) does the same under `build/tests-ts` with `--typescript-mode TypeScript` for all the projects, and type-checks the generated `.ts` files with `tsc`. It needs `npm`. `TestTemplatesMinimal` (also part of `CI-Release`) tests the templates under `build/tests-min` with `--include-sample false --typescript-mode JavaScript`, and checks that no `.d.ts` files are generated. To run these on an existing package:
+`TestTemplatesTypeScript` (also part of `CI-Release`) does the same under `build/tests-ts` with `--typescript-mode TypeScript` for all the projects, and tests that the builds type-check the generated `.ts` files and report a wrong inline. It needs `npm`. `TestTemplatesMinimal` (also part of `CI-Release`) tests the templates under `build/tests-min` with `--include-sample false --typescript-mode JavaScript`, and checks that no `.d.ts` files are generated. To run these on an existing package:
 
 ```powershell
 dotnet fsi test-templates.fsx <path-to-nupkg> build/tests-ts --typescript-mode TypeScript

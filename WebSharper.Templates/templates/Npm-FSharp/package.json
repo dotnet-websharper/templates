@@ -9,5 +9,10 @@
 //#elif (TypeScriptDefinitions)
   "types": "index.d.ts",
 //#endif
+//#if (TypeScriptOutput)
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  },
+//#endif
   "license": "Apache-2.0"
 }

@@ -2,6 +2,9 @@
   "name": "WebSharper.ClientServer.CSharp",
   "version": "1.0.0",
   "devDependencies": {
+//#if (TypeScriptOutput)
+    "typescript": "^7.1.2",
+//#endif
     "esbuild": "^0.19.9"
   }
 }
