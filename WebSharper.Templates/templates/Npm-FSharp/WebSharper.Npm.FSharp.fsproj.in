@@ -21,6 +21,11 @@
     <!--#endif -->
   </ItemGroup>
 
+  <!-- Clean deletes this folder too. -->
+  <ItemGroup>
+    <WebSharperCleanFolder Include="dist" />
+  </ItemGroup>
+
   <!-- Clean the npm output folder before WebSharper regenerates it. -->
   <Target Name="CleanNpmOutput" BeforeTargets="WebSharperCompile" Condition=" '$(WebSharperRunCompiler)' == 'True' AND '@(FscCommandLineArgs)' != '' ">
     <RemoveDir Directories="dist" />

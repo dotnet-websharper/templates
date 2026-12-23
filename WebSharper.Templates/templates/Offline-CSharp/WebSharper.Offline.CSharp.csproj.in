@@ -37,6 +37,11 @@
     <!--#endif -->
   </ItemGroup>
 
+  <!-- Clean deletes these folders too. -->
+  <ItemGroup>
+    <WebSharperCleanFolder Include="bin/html;$(CompilerGeneratedFilesOutputPath)" />
+  </ItemGroup>
+
   <Target Name="ESBuildBundle" AfterTargets="WebSharperCompile">
     <Exec Command="npm install" />
     <Exec Command="node ./esbuild.config.mjs" />

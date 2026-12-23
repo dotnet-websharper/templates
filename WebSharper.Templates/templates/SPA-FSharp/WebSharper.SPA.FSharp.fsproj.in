@@ -32,6 +32,11 @@
     <_ContentIncludedByDefault Remove="wwwroot/Scripts/**" />
   </ItemGroup>
 
+  <!-- Clean deletes this folder too. -->
+  <ItemGroup>
+    <WebSharperCleanFolder Include="wwwroot/Scripts" />
+  </ItemGroup>
+
   <Target Name="ESBuildBundle" AfterTargets="WebSharperCompile" Condition=" '$(Configuration)' == 'Release' ">
     <Exec Command="npm install" />
     <Exec Command="node ./esbuild.config.mjs" />

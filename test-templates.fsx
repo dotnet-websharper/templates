@@ -10,6 +10,7 @@
 // In TypeScript mode, the projects type-check their generated .ts files in the build. Tests that they did, and that a wrong inline fails the build. In JavaScript mode, no .d.ts file may be generated.
 // With --no-sample, the templates are created without their sample code (--include-sample false),
 // and only the pages that are there without it are checked.
+// At the end, all projects are cleaned: only the files that the template created may stay.
 //
 // The work folder is deleted and recreated. The package is installed into a custom
 // template hive inside it, so templates installed for the user are left untouched.
@@ -424,6 +425,30 @@ let testWrongInline (name: string) =
     let leftover = Directory.GetFiles(Path.Combine(workDir, name, "wwwroot"), "WrongInline.ts", SearchOption.AllDirectories)
     printfn "%s: wrong inline reported by the build, not after removing it (%d leftover .ts file)" name leftover.Length
 
+/// Files of a created project, without the npm packages.
+let projectFiles (t: TemplateTest) =
+    let dir = Path.Combine(workDir, t.Name)
+    Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
+    |> Array.map (fun f -> Path.GetRelativePath(dir, f).Replace('\\', '/'))
+    |> Array.filter (fun f -> not (f.StartsWith "node_modules/"))
+    |> set
+
+/// Cleaning both configurations leaves only the files that the template created, and those of NuGet and npm.
+let testClean (solution: string) (created: Map<string, Set<string>>) =
+    for configuration in [ "Debug"; "Release" ] do
+        run workDir [ "clean"; solution; "-c"; configuration; "-nr:false" ]
+    for t in tests do
+        let files = projectFiles t
+        let isKept (f: string) =
+            f = "package-lock.json" || (f.StartsWith "obj/" && not (f.Contains("websharper", StringComparison.OrdinalIgnoreCase)))
+        let left = files - created[t.Name] |> Set.filter (isKept >> not) |> List.ofSeq
+        if not left.IsEmpty then
+            failwithf "%s: clean leaves %d files: %s" t.Name left.Length (String.Join(", ", List.truncate 5 left))
+        let deleted = created[t.Name] - files |> List.ofSeq
+        if not deleted.IsEmpty then
+            failwithf "%s: clean deleted files of the project: %s" t.Name (String.Join(", ", deleted))
+        printfn "%s: clean ok" t.Name
+
 /// The F# booster (wsfscservice) keeps running after a build, with its working directory in
 /// the first project it compiled, which keeps an earlier work folder locked on Windows. If the
 /// folder can't be deleted, stop the boosters of the WebSharper.FSharp versions referenced by
@@ -486,6 +511,8 @@ for t in tests do
     run workDir ([ "new"; t.ShortName; "-lang"; t.Lang; "-o"; t.Name; "--debug:custom-hive"; hive ] @ templateOptions t)
     run workDir [ "sln"; solution; "add"; projectFile t.Name ]
 
+let createdFiles = Map [ for t in tests -> t.Name, projectFiles t ]
+
 for project, refs in references do
     run workDir ([ "add"; projectFile project; "reference" ] @ List.map projectFile refs)
 
@@ -510,5 +537,6 @@ if typeScript then
     testWrongInline "Fs.Web"
     testWrongInline "Cs.Web"
 if effectiveMode = "JavaScript" then checkNoDeclarations ()
+testClean solution createdFiles
 
 printfn "All %d templates passed (TypeScript mode %s%s)." tests.Length effectiveMode (if includeSample then "" else ", without sample code")

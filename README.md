@@ -37,7 +37,7 @@ Build release packages:
 .\build CI-Release
 ```
 
-`CI-Release` also runs `TestTemplatesRelease`, which uses `test-templates.fsx` to install the built package into a separate template hive, instantiate every template under `build/tests`, build them in Release, and check that the web projects serve their pages and scripts, and that only the bundles are in their output folder, also when publishing after a Debug build. To test an existing package without the rest of the build:
+`CI-Release` also runs `TestTemplatesRelease`, which uses `test-templates.fsx` to install the built package into a separate template hive, instantiate every template under `build/tests`, build them in Release, and check that the web projects serve their pages and scripts, and that only the bundles are in their output folder, also when publishing after a Debug build. At the end it checks that `dotnet clean` removes everything that the builds wrote. To test an existing package without the rest of the build:
 
 ```powershell
 dotnet fsi test-templates.fsx <path-to-nupkg> build/tests
