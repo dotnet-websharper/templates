@@ -4,6 +4,10 @@
   "description": "An npm package built from F# with WebSharper.",
   "type": "module",
   "main": "index.js",
+//#if (TypeScriptOutput)
+  "types": "index.ts",
+//#elif (TypeScriptDefinitions)
   "types": "index.d.ts",
+//#endif
   "license": "Apache-2.0"
 }

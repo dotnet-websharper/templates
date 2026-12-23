@@ -3,6 +3,14 @@
   "symbolInfo": {
     "Framework": {
       "longName": "framework"
+    },
+    "IncludeSample": {
+      "longName": "include-sample",
+      "shortName": ""
+    },
+    "TypeScriptMode": {
+      "longName": "typescript-mode",
+      "shortName": ""
     }
   },
   "usageExamples": [

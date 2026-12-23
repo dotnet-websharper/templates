@@ -11,6 +11,28 @@
   "shortName": "websharper-spa",
   "sourceName": "WebSharper.SPA.CSharp",
   "preferNameDirectory": true,
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(!TypeScriptOutput)",
+          "exclude": [ "tsconfig.json" ]
+        },
+        {
+          "condition": "(IncludeSample)",
+          "exclude": [ "minimal/**" ]
+        },
+        {
+          "condition": "(!IncludeSample)",
+          "exclude": [ "Client.cs", "wwwroot/index.html" ],
+          "rename": {
+            "minimal/Client.cs": "Client.cs",
+            "minimal/wwwroot/index.html": "wwwroot/index.html"
+          }
+        }
+      ]
+    }
+  ],
   "symbols": {
     "VitePort": {
       "type": "generated",
@@ -68,6 +90,36 @@
     "needsLangVersion": {
       "type": "computed",
       "value": "Framework == \"net5.0\""
+    },
+    "IncludeSample": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "displayName": "Include sample code",
+      "description": "Include the sample code. If false, only a minimal project is created."
+    },
+    "TypeScriptMode": {
+      "type": "parameter",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "JavaScript",
+          "description": "A JavaScript bundle. Release builds process it with esbuild.",
+          "displayName": "JavaScript"
+        },
+        {
+          "choice": "TypeScript",
+          "description": "The bundle as TypeScript (.ts) too, next to the JavaScript. Release builds process the TypeScript with esbuild. Builds type-check it with the TypeScript compiler.",
+          "displayName": "TypeScript"
+        }
+      ],
+      "defaultValue": "JavaScript",
+      "displayName": "TypeScript mode",
+      "description": "What WebSharper generates from the client-side code, and what esbuild bundles in Release."
+    },
+    "TypeScriptOutput": {
+      "type": "computed",
+      "value": "(TypeScriptMode == \"TypeScript\")"
     }
   }
 }

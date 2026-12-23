@@ -3,6 +3,10 @@
   "symbolInfo": {
     "Framework": {
       "longName": "framework"
+    },
+    "IncludeSample": {
+      "longName": "include-sample",
+      "shortName": ""
     }
   },
   "usageExamples": [

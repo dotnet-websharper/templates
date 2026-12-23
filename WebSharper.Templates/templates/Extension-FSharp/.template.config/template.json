@@ -11,6 +11,23 @@
   "shortName": "websharper-ext",
   "sourceName": "WebSharper.Extension.FSharp",
   "preferNameDirectory": true,
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(IncludeSample)",
+          "exclude": [ "minimal/**" ]
+        },
+        {
+          "condition": "(!IncludeSample)",
+          "exclude": [ "Main.fs" ],
+          "rename": {
+            "minimal/Main.fs": "Main.fs"
+          }
+        }
+      ]
+    }
+  ],
   "symbols": {
     "Framework": {
       "type": "parameter",
@@ -66,6 +83,13 @@
       "replaces": "selectedframework",
       "defaultValue": "net11.0",
       "displayName": "Framework"
+    },
+    "IncludeSample": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "displayName": "Include sample code",
+      "description": "Include the sample code. If false, only a minimal project is created."
     }
   }
 }

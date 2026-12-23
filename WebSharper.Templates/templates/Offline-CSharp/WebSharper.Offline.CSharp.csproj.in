@@ -22,6 +22,9 @@
     <AdditionalFiles Include="Main.html" />
     <None Include="package.json" />
     <None Include="wsconfig.json" />
+    <!--#if (TypeScriptOutput) -->
+    <None Include="tsconfig.json" />
+    <!--#endif -->
   </ItemGroup>
 
   <ItemGroup>
@@ -29,6 +32,14 @@
     <PackageReference Include="WebSharper.CSharp" />
     <PackageReference Include="WebSharper.UI" />
     <PackageReference Include="WebSharper.UI.CSharp" />
+    <!--#if (TypeScriptOutput) -->
+    <PackageReference Include="Microsoft.TypeScript.MSBuild" Version="7.0.1" PrivateAssets="all" />
+    <!--#endif -->
+  </ItemGroup>
+
+  <!-- Clean deletes these folders too. -->
+  <ItemGroup>
+    <WebSharperCleanFolder Include="bin/html;$(CompilerGeneratedFilesOutputPath)" />
   </ItemGroup>
 
   <Target Name="ESBuildBundle" AfterTargets="WebSharperCompile">

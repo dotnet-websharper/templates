@@ -1,5 +1,16 @@
 {
   "$schema": "https://websharper.com/wsconfig.schema.json",
+//#if (TypeScriptOutput)
+  "ts": true,
+//#elif (TypeScriptDefinitions)
+  "dts": true,
+//#else
+  "dts": false,
+//#endif
   "project": "web",
-  "outputDir": "wwwroot"
+  "outputDir": "wwwroot",
+  "release": {
+    "outputDir": "build",
+    "preBundle": true
+  }
 }

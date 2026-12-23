@@ -7,16 +7,27 @@
   <ItemGroup>
     <Compile Include="Library.fs" />
     <None Include="wsconfig.json" />
+    <!--#if (TypeScriptOutput) -->
+    <None Include="tsconfig.json" />
+    <!--#endif -->
     <None Include="package.json" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="WebSharper" />
     <PackageReference Include="WebSharper.FSharp" />
+    <!--#if (TypeScriptOutput) -->
+    <PackageReference Include="Microsoft.TypeScript.MSBuild" Version="7.0.1" PrivateAssets="all" />
+    <!--#endif -->
+  </ItemGroup>
+
+  <!-- Clean deletes this folder too. -->
+  <ItemGroup>
+    <WebSharperCleanFolder Include="dist" />
   </ItemGroup>
 
   <!-- Clean the npm output folder before WebSharper regenerates it. -->
-  <Target Name="CleanNpmOutput" BeforeTargets="CoreCompile">
+  <Target Name="CleanNpmOutput" BeforeTargets="WebSharperCompile" Condition=" '$(WebSharperRunCompiler)' == 'True' AND '@(FscCommandLineArgs)' != '' ">
     <RemoveDir Directories="dist" />
   </Target>
 

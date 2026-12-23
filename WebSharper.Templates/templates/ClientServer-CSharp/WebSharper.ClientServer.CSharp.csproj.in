@@ -18,6 +18,9 @@
     <AdditionalFiles Include="Main.html" CopyToPublishDirectory="Always" />
     <None Include="package.json" />
     <None Include="wsconfig.json" />
+    <!--#if (TypeScriptOutput) -->
+    <None Include="tsconfig.json" />
+    <!--#endif -->
   </ItemGroup>
 
   <ItemGroup>
@@ -26,6 +29,20 @@
     <PackageReference Include="WebSharper.UI" />
     <PackageReference Include="WebSharper.UI.CSharp" />
     <PackageReference Include="WebSharper.AspNetCore" />
+    <!--#if (TypeScriptOutput) -->
+    <PackageReference Include="Microsoft.TypeScript.MSBuild" Version="7.0.1" PrivateAssets="all" />
+    <!--#endif -->
+  </ItemGroup>
+
+  <!-- The build writes this folder after the SDK lists the static files. Publishing includes its new content. -->
+  <ItemGroup Condition=" '$(Configuration)' == 'Release' ">
+    <Content Remove="wwwroot/Scripts/WebSharper/**" />
+    <_ContentIncludedByDefault Remove="wwwroot/Scripts/WebSharper/**" />
+  </ItemGroup>
+
+  <!-- Clean deletes these folders too. -->
+  <ItemGroup>
+    <WebSharperCleanFolder Include="wwwroot/Scripts/WebSharper;wwwroot/Content/WebSharper;$(CompilerGeneratedFilesOutputPath)" />
   </ItemGroup>
 
   <Target Name="ESBuildBundle" AfterTargets="WebSharperCompile" Condition=" '$(Configuration)' == 'Release' ">
