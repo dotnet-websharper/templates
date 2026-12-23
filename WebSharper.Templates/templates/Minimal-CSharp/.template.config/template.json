@@ -84,23 +84,23 @@
       "choices": [
         {
           "choice": "JavaScript",
-          "description": "JavaScript modules only.",
+          "description": "JavaScript only. Release builds bundle it with esbuild.",
           "displayName": "JavaScript"
         },
         {
           "choice": "JavaScriptWithDefinitions",
-          "description": "JavaScript modules, with TypeScript declarations (.d.ts) next to them.",
+          "description": "JavaScript, with TypeScript declarations (.d.ts) next to it in Debug builds. Release builds bundle the JavaScript with esbuild.",
           "displayName": "JavaScript with TypeScript definitions"
         },
         {
           "choice": "TypeScript",
-          "description": "TypeScript modules (.ts) too, next to the JavaScript modules that the pages load. Builds type-check it with the TypeScript compiler.",
+          "description": "TypeScript (.ts) too, next to the JavaScript. Release builds bundle the TypeScript with esbuild. Builds type-check it with the TypeScript compiler.",
           "displayName": "TypeScript"
         }
       ],
       "defaultValue": "JavaScriptWithDefinitions",
       "displayName": "TypeScript mode",
-      "description": "What WebSharper generates from the client-side code, into wwwroot/Scripts."
+      "description": "What WebSharper generates from the client-side code, and what esbuild bundles in Release."
     },
     "TypeScriptOutput": {
       "type": "computed",

@@ -8,5 +8,9 @@
   "dts": false,
 //#endif
   "project": "web",
-  "outputDir": "wwwroot"
+  "outputDir": "wwwroot",
+  "release": {
+    "outputDir": "build",
+    "preBundle": true
+  }
 }

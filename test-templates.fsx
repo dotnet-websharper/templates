@@ -292,6 +292,45 @@ let testNpmPackage (t: TemplateTest) (outputDir: string) =
     require "index.js"
     printfn "%s: npm package ok (index.js, %s, %d source maps)" t.Name (defaultArg types "no types") maps.Length
 
+/// The folder that the pages of a bundled project are served from, and the folder of its scripts in that.
+let bundledOutput (t: TemplateTest) =
+    match t.ShortName with
+    | "websharper-web" | "websharper-min" -> Some ("wwwroot", "Scripts/WebSharper")
+    | "websharper-spa" -> Some ("wwwroot", "Scripts")
+    | "websharper-html" -> Some ("bin/html", "Scripts/WebSharper")
+    | _ -> None
+
+/// Checks that only the final bundles are in the scripts folder, not the generated code that they are made from.
+let checkOnlyBundles (t: TemplateTest) (root: string) (scripts: string) =
+    let dir = Path.Combine(root, scripts)
+    let files = if Directory.Exists dir then Directory.GetFiles(dir, "*", SearchOption.AllDirectories) else [||]
+    let isBundle (file: string) =
+        Path.GetFullPath(Path.GetDirectoryName file) = Path.GetFullPath dir
+        && (file.EndsWith ".js" || file.EndsWith ".css")
+        && not (Regex.IsMatch(File.ReadAllText file, "^(import|export)\\b", RegexOptions.Multiline))
+    let others = files |> Array.filter (isBundle >> not)
+    if not (Array.isEmpty others) then
+        failwithf "%s: %d files other than the bundles in %s: %s" t.Name others.Length dir
+            (String.Join(", ", others |> Array.truncate 5 |> Array.map (fun f -> Path.GetRelativePath(dir, f))))
+    printfn "%s: only bundles in %s (%d files)" t.Name dir files.Length
+    files |> Array.map (fun f -> Path.GetRelativePath(dir, f)) |> Array.sort
+
+/// Debug builds write the generated code to wwwroot, publishing in Release after that must not keep or publish it.
+let testPublishAfterDebug (name: string) =
+    let t = tests |> List.find (fun t -> t.Name = name)
+    let root, scripts = (bundledOutput t).Value
+    let root = Path.Combine(workDir, name, root)
+    let publishDir = Path.Combine(workDir, "publish", name)
+    run workDir [ "build"; projectFile name; "-c"; "Debug"; "-nr:false" ]
+    if Directory.GetFiles(Path.Combine(root, scripts), "Runtime.js", SearchOption.AllDirectories) |> Array.isEmpty then
+        failwithf "%s: the Debug build did not write its modules to %s" name root
+    run workDir [ "publish"; projectFile name; "-c"; "Release"; "-nr:false"; "-o"; publishDir ]
+    let built = checkOnlyBundles t root scripts
+    let published =
+        checkOnlyBundles t (Path.Combine(publishDir, "wwwroot")) scripts
+    if Array.isEmpty built || built <> published then
+        failwithf "%s: bundles built: %A, published: %A" name built published
+
 /// In JavaScript mode, checks that no TypeScript declarations are generated.
 let checkNoDeclarations () =
     let files =
@@ -451,6 +490,13 @@ for project, refs in references do
     run workDir ([ "add"; projectFile project; "reference" ] @ List.map projectFile refs)
 
 run workDir [ "build"; solution; "-c"; "Release"; "-nr:false" ]
+
+for t in tests do
+    match bundledOutput t with
+    | Some (root, scripts) -> checkOnlyBundles t (Path.Combine(workDir, t.Name, root)) scripts |> ignore
+    | None -> ()
+testPublishAfterDebug "Fs.Web"
+testPublishAfterDebug "Cs.Spa"
 
 for t in tests do
     match t.Check with

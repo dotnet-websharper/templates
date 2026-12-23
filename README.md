@@ -11,16 +11,17 @@ Two options select what a project is created with:
 
 | Template | `JavaScript` | `JavaScriptWithDefinitions` | `TypeScript` |
 |---|---|---|---|
-| `websharper-web` | esbuild bundles the JavaScript in Release | also `.d.ts` files in Debug (default) | esbuild bundles the TypeScript in Release |
+| `websharper-web`, `websharper-min` | esbuild bundles the JavaScript in Release | also `.d.ts` files in Debug (default) | esbuild bundles the TypeScript in Release |
 | `websharper-html` | esbuild bundles the JavaScript | also `.d.ts` files (default) | esbuild bundles the TypeScript |
 | `websharper-spa` | esbuild processes the JavaScript bundle in Release (default) | - | esbuild processes the TypeScript bundle in Release |
-| `websharper-min` | JavaScript modules in `wwwroot` | also `.d.ts` files (default) | also `.ts` modules |
 | `websharper-npm` | JavaScript package without types | `.d.ts` files are the types of the package (default) | `.ts` modules are the types of the package |
 | `websharper-lib`, `websharper-prx` | the library has JavaScript only | also `.d.ts` files (default), for the projects that reference it | also `.ts` modules, for the projects that reference it |
 
+Debug builds of the web projects write the generated code to `wwwroot/Scripts`, one file per class (one file in an SPA), for debugging and for vite. Release builds write the generated code to the `build` folder, and `esbuild.config.mjs` writes only the bundles, and other files that pages load, for example stylesheets, to `wwwroot`. It also removes the generated code of earlier Debug builds from there.
+
 `websharper-svc` and `websharper-ext` have no client-side output, so they have no `--typescript-mode`.
 
-With `TypeScript`, Debug and Release builds of the templates in the first five rows also type-check the generated TypeScript with the TypeScript compiler, so wrong `Inline`s and bindings are build errors. The projects only reference the `Microsoft.TypeScript.MSBuild` package for this, as other ASP.NET Core projects do, and have the settings in `tsconfig.json`. The types of npm packages that you bind to are found after `npm install`. To describe scripts that have no types, add a `.d.ts` file next to `tsconfig.json`. A library has no TypeScript files on disk, its code is checked in the projects that reference it.
+With `TypeScript`, Debug and Release builds of the templates in the first four rows also type-check the generated TypeScript with the TypeScript compiler, so wrong `Inline`s and bindings are build errors. The projects only reference the `Microsoft.TypeScript.MSBuild` package for this, as other ASP.NET Core projects do, and have the settings in `tsconfig.json`. The types of npm packages that you bind to are found after `npm install`. To describe scripts that have no types, add a `.d.ts` file next to `tsconfig.json`. A library has no TypeScript files on disk, its code is checked in the projects that reference it.
 
 ```powershell
 dotnet new websharper-web -o MyApp --include-sample false --typescript-mode TypeScript
@@ -36,7 +37,7 @@ Build release packages:
 .\build CI-Release
 ```
 
-`CI-Release` also runs `TestTemplatesRelease`, which uses `test-templates.fsx` to install the built package into a separate template hive, instantiate every template under `build/tests`, build them in Release, and check that the web projects serve their pages and scripts. To test an existing package without the rest of the build:
+`CI-Release` also runs `TestTemplatesRelease`, which uses `test-templates.fsx` to install the built package into a separate template hive, instantiate every template under `build/tests`, build them in Release, and check that the web projects serve their pages and scripts, and that only the bundles are in their output folder, also when publishing after a Debug build. To test an existing package without the rest of the build:
 
 ```powershell
 dotnet fsi test-templates.fsx <path-to-nupkg> build/tests

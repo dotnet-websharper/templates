@@ -7,6 +7,8 @@
   <ItemGroup>
     <Compile Include="Site.fs" />
     <Compile Include="Startup.fs" />
+    <None Include="package.json" />
+    <None Include="esbuild.config.mjs" />
     <None Include="wsconfig.json" />
     <!--#if (TypeScriptOutput) -->
     <None Include="tsconfig.json" />
@@ -21,5 +23,16 @@
     <PackageReference Include="Microsoft.TypeScript.MSBuild" Version="7.0.1" PrivateAssets="all" />
     <!--#endif -->
   </ItemGroup>
+
+  <!-- The build writes this folder after the SDK lists the static files. Publishing includes its new content. -->
+  <ItemGroup Condition=" '$(Configuration)' == 'Release' ">
+    <Content Remove="wwwroot/Scripts/WebSharper/**" />
+    <_ContentIncludedByDefault Remove="wwwroot/Scripts/WebSharper/**" />
+  </ItemGroup>
+
+  <Target Name="ESBuildBundle" AfterTargets="WebSharperCompile" Condition=" '$(Configuration)' == 'Release' ">
+    <Exec Command="npm install" />
+    <Exec Command="node ./esbuild.config.mjs" />
+  </Target>
 
 </Project>

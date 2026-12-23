@@ -1,7 +1,25 @@
-﻿import { cpSync, readdirSync, existsSync } from 'fs'
+﻿import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'fs'
 import { build } from 'esbuild'
 
-cpSync('./build/', './wwwroot/Scripts/', { recursive: true });
+// The code generated in the build folder is only the input of the bundles. Copy just the other files
+// that pages load, for example stylesheets, images and scripts that are not modules.
+const isModule = code => code.trim() === '' || /^(import|export)\b/m.test(code);
+const isBundleInput = file =>
+  /^(Source|workers|WebSharper\.Core\.JavaScript)\//.test(file) ||
+  /\.(tsx?|jsx|map|head\.html)$/.test(file) ||
+  file.endsWith('.js') && isModule(readFileSync('./build/' + file, 'utf8'));
+
+readdirSync('./build/', { recursive: true })
+  .map(file => file.replaceAll('\\', '/'))
+  .filter(file => statSync('./build/' + file).isFile())
+  .forEach(file => {
+    if (isBundleInput(file)) {
+      // Debug builds write these to wwwroot too, remove them
+      rmSync('./wwwroot/Scripts/' + file, { force: true });
+    } else {
+      cpSync('./build/' + file, './wwwroot/Scripts/' + file);
+    }
+  });
 
 const prebundles = readdirSync('./build/');
 
