@@ -283,7 +283,10 @@ let testNpmPackage (t: TemplateTest) (outputDir: string) =
     let maps = Directory.GetFiles(dir, "*.js.map", SearchOption.AllDirectories)
     if Array.isEmpty maps then
         failwithf "%s: no source maps generated in %s" t.Name dir
-    // a build without changes must keep the output
+    // A build without changes must keep the output. Packages packed on this computer less than some hours ago can be newer
+    // than the output of the first build (zip files have local times), which would compile again: prevent that.
+    for file in Directory.GetFiles(Path.Combine(workDir, t.Name, "obj"), "*", SearchOption.AllDirectories) do
+        File.SetLastWriteTimeUtc(file, File.GetLastWriteTimeUtc(file).AddDays 1.)
     run workDir [ "build"; projectFile t.Name; "-c"; "Release"; "-nr:false" ]
     require "package.json"
     require "index.js"

@@ -22,7 +22,7 @@
   </ItemGroup>
 
   <!-- Clean the npm output folder before WebSharper regenerates it. -->
-  <Target Name="CleanNpmOutput" BeforeTargets="WebSharperCompile" Condition=" '@(FscCommandLineArgs)' != '' ">
+  <Target Name="CleanNpmOutput" BeforeTargets="WebSharperCompile" Condition=" '$(WebSharperRunCompiler)' == 'True' AND '@(FscCommandLineArgs)' != '' ">
     <RemoveDir Directories="dist" />
   </Target>
 
